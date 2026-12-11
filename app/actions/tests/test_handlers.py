@@ -577,3 +577,9 @@ class TestHandlerIntegration:
         
         # Verify logging occurred
         assert mock_log.call_count >= 2  # At least one log for download, one for upload
+
+
+def test_type_description_defaults_to_the_portal_text():
+    from app import settings
+
+    assert settings.INTEGRATION_TYPE_DESCRIPTION == "Two-way sync of on-demand fishing gear sets with rmwHUB."
