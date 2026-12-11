@@ -7,6 +7,12 @@ from app.services.action_scheduler import crontab_schedule, CrontabSchedule
 api_client = TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def no_type_description_setting(mocker):
+    # Each integration sets its own portal description; these tests cover the fallback.
+    mocker.patch("app.services.self_registration.INTEGRATION_TYPE_DESCRIPTION", None)
+
+
 @pytest.mark.asyncio
 async def test_register_integration_with_slug_setting(
     mocker,
@@ -98,6 +104,36 @@ async def test_register_integration_with_slug_setting(
             },
         }
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "configured, expected",
+    [
+        ("Two-way sync of on-demand fishing gear sets with rmwHUB.", "Two-way sync of on-demand fishing gear sets with rmwHUB."),
+        ("A custom description", "A custom description"),
+        ("", "Default type for integrations with X Tracker"),
+        (None, "Default type for integrations with X Tracker"),
+    ],
+)
+async def test_register_integration_sends_type_description_setting(
+    mocker,
+    mock_gundi_client_v2,
+    mock_action_handlers,
+    mock_get_webhook_handler_for_fixed_json_payload,
+    configured,
+    expected,
+):
+    mocker.patch("app.services.self_registration.INTEGRATION_TYPE_DESCRIPTION", configured)
+    mocker.patch("app.services.self_registration.INTEGRATION_TYPE_SLUG", "x_tracker")
+    mocker.patch("app.services.self_registration.action_handlers", mock_action_handlers)
+    mocker.patch(
+        "app.services.self_registration.get_webhook_handler",
+        mock_get_webhook_handler_for_fixed_json_payload,
+    )
+    await register_integration_in_gundi(gundi_client=mock_gundi_client_v2)
+    data = mock_gundi_client_v2.register_integration_type.call_args.args[0]
+    assert data["description"] == expected
 
 
 @pytest.mark.asyncio
